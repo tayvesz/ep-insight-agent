@@ -1,8 +1,58 @@
 import Groq from "groq-sdk";
 import type { ChartType, QueryRow, SqlPlan } from "./types";
 
-const DEFAULT_GROQ_MODEL = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+const PREFERRED_GROQ_MODELS = [
+  "llama-3.3-70b-versatile",
+  "openai/gpt-oss-120b",
+  "meta-llama/llama-4-maverick-17b-128e-instruct",
+  "meta-llama/llama-4-scout-17b-16e-instruct",
+  "qwen/qwen3-32b",
+  "openai/gpt-oss-20b",
+  "llama-3.1-8b-instant",
+];
+
 const DEFAULT_GATEWAY_MODEL = process.env.AI_GATEWAY_MODEL || "meta/llama-3.3-70b";
+
+let cachedGroqModel: string | null = null;
+
+async function resolveGroqModel(groq: Groq): Promise<string> {
+  if (process.env.GROQ_MODEL) {
+    return process.env.GROQ_MODEL;
+  }
+  if (cachedGroqModel) {
+    return cachedGroqModel;
+  }
+
+  try {
+    const list = await groq.models.list();
+    const availableIds = new Set(
+      (list.data ?? [])
+        .map((m) => m.id)
+        .filter(
+          (id): id is string =>
+            typeof id === "string" &&
+            !/whisper|guard|tts|orpheus|safeguard|compound/i.test(id)
+        )
+    );
+
+    for (const candidate of PREFERRED_GROQ_MODELS) {
+      if (availableIds.has(candidate)) {
+        cachedGroqModel = candidate;
+        return candidate;
+      }
+    }
+
+    const firstAvailable = Array.from(availableIds)[0];
+    if (firstAvailable) {
+      cachedGroqModel = firstAvailable;
+      return firstAvailable;
+    }
+  } catch {
+    // Fall back to default if models.list() fails
+  }
+
+  return PREFERRED_GROQ_MODELS[0];
+}
 
 type ChatMessage = { role: "system" | "user"; content: string };
 
@@ -28,13 +78,32 @@ async function runJsonCompletion(params: {
   const groqKey = process.env.GROQ_API_KEY;
   if (groqKey) {
     const groq = new Groq({ apiKey: groqKey });
-    const completion = await groq.chat.completions.create({
-      model: DEFAULT_GROQ_MODEL,
-      temperature: params.temperature,
-      response_format: { type: "json_object" },
-      messages: params.messages,
-    });
-    const content = completion.choices[0]?.message?.content;
+    const model = await resolveGroqModel(groq);
+
+    let content: string | null | undefined;
+    try {
+      const completion = await groq.chat.completions.create({
+        model,
+        temperature: params.temperature,
+        response_format: { type: "json_object" },
+        messages: params.messages,
+      });
+      content = completion.choices[0]?.message?.content;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (/response_format|json_validate_failed/i.test(msg)) {
+        const completion = await groq.chat.completions.create({
+          model,
+          temperature: params.temperature,
+          messages: params.messages,
+        });
+        content = completion.choices[0]?.message?.content;
+      } else {
+        cachedGroqModel = null;
+        throw err;
+      }
+    }
+
     if (!content) {
       throw new Error("Groq returned an empty response.");
     }
