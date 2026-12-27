@@ -24,8 +24,15 @@ import {
   AreaChart as AreaChartIcon,
   PieChart as PieChartIcon,
   Table2,
+  ExternalLink,
 } from "lucide-react";
 import type { ChartType, QueryRow } from "@/lib/types";
+
+const EP_PUB_NR_REGEX = /^EP\d{5,9}[A-Z]?\d?$/i;
+
+function getEspacenetUrl(pubNr: string): string {
+  return `https://worldwide.espacenet.com/patent/search?q=pn%3D${encodeURIComponent(pubNr.trim())}`;
+}
 
 type VisualMode = ChartType | "area";
 
@@ -200,16 +207,38 @@ export function ChartPanel({
               <tbody className="divide-y divide-slate-100 bg-white">
                 {rows.map((row, idx) => (
                   <tr key={idx} className="hover:bg-epo-ice/50">
-                    {columns.map((col) => (
-                      <td
-                        key={col}
-                        className="whitespace-nowrap px-3.5 py-2 font-mono text-epo-charcoal"
-                      >
-                        {row[col] === null || row[col] === undefined
+                    {columns.map((col) => {
+                      const rawVal = row[col];
+                      const strVal =
+                        rawVal === null || rawVal === undefined
                           ? "—"
-                          : String(row[col])}
-                      </td>
-                    ))}
+                          : String(rawVal);
+                      const isPatentId =
+                        (col === "pub_nr" || EP_PUB_NR_REGEX.test(strVal)) &&
+                        EP_PUB_NR_REGEX.test(strVal);
+
+                      return (
+                        <td
+                          key={col}
+                          className="whitespace-nowrap px-3.5 py-2 font-mono text-epo-charcoal"
+                        >
+                          {isPatentId ? (
+                            <a
+                              href={getEspacenetUrl(strVal)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Open official dossier on EPO Espacenet"
+                              className="inline-flex items-center gap-1 font-semibold text-epo-blue hover:text-epo-red hover:underline"
+                            >
+                              {strVal}
+                              <ExternalLink className="h-3 w-3 opacity-75" />
+                            </a>
+                          ) : (
+                            strVal
+                          )}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>

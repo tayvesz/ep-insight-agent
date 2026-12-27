@@ -231,11 +231,26 @@ export function EpInsightApp() {
             </div>
           </form>
 
-          {/* 4 Quick Demo Buttons */}
+          {/* 4 Quick Demo Buttons + Espacenet Drill-Down */}
           <div className="mt-4 border-t border-slate-100 pt-4">
-            <p className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
-              1-Click Analytical Demos
-            </p>
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                1-Click Analytical Demos
+              </p>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() =>
+                  void runAnalysis(
+                    "List 10 recent Clean Tech (Y02) granted patents (EP-B) with pub_nr, pub_year, applicant_name, applicant_country, and title"
+                  )
+                }
+                className="inline-flex items-center gap-1 text-xs font-medium text-epo-blue transition-colors hover:text-epo-red hover:underline disabled:opacity-50"
+              >
+                Try patent-level drill-down (Espacenet links)
+                <ExternalLink className="h-3 w-3" />
+              </button>
+            </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {DEMO_QUESTIONS.map((demo) => (
                 <button
