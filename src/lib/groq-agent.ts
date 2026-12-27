@@ -1,16 +1,81 @@
 import Groq from "groq-sdk";
 import type { ChartType, QueryRow, SqlPlan } from "./types";
 
-const DEFAULT_MODEL = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+const DEFAULT_GROQ_MODEL = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+const DEFAULT_GATEWAY_MODEL = process.env.AI_GATEWAY_MODEL || "meta/llama-3.3-70b";
 
-function getGroqClient(): Groq {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
-    throw new Error(
-      "Missing GROQ_API_KEY environment variable. Add it to .env.local or your Vercel project settings."
-    );
+type ChatMessage = { role: "system" | "user"; content: string };
+
+function extractJsonObject(raw: string): string {
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenced?.[1]) {
+    return fenced[1].trim();
   }
-  return new Groq({ apiKey });
+  const firstBrace = trimmed.indexOf("{");
+  const lastBrace = trimmed.lastIndexOf("}");
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    return trimmed.slice(firstBrace, lastBrace + 1);
+  }
+  return trimmed;
+}
+
+async function runJsonCompletion(params: {
+  messages: ChatMessage[];
+  temperature: number;
+}): Promise<string> {
+  const groqKey = process.env.GROQ_API_KEY;
+  if (groqKey) {
+    const groq = new Groq({ apiKey: groqKey });
+    const completion = await groq.chat.completions.create({
+      model: DEFAULT_GROQ_MODEL,
+      temperature: params.temperature,
+      response_format: { type: "json_object" },
+      messages: params.messages,
+    });
+    const content = completion.choices[0]?.message?.content;
+    if (!content) {
+      throw new Error("Groq returned an empty response.");
+    }
+    return extractJsonObject(content);
+  }
+
+  const gatewayToken =
+    process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
+  if (gatewayToken) {
+    const res = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${gatewayToken}`,
+      },
+      body: JSON.stringify({
+        model: DEFAULT_GATEWAY_MODEL,
+        temperature: params.temperature,
+        messages: params.messages,
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(
+        `Vercel AI Gateway error (${res.status}): ${errText.slice(0, 300)}`
+      );
+    }
+
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const content = data.choices?.[0]?.message?.content;
+    if (!content) {
+      throw new Error("Vercel AI Gateway returned an empty response.");
+    }
+    return extractJsonObject(content);
+  }
+
+  throw new Error(
+    "Missing GROQ_API_KEY (or Vercel AI Gateway OIDC token). Add GROQ_API_KEY to .env.local or Vercel Environment Variables."
+  );
 }
 
 const SQL_SYSTEM_PROMPT = `You are a Principal Patent Data Engineer at the European Patent Office (EPO) Chief Economist Unit / Observatory on Patents and Technology.
@@ -54,9 +119,7 @@ export async function generateSqlPlan(
   question: string,
   previousAttempt?: { sql: string; error: string }
 ): Promise<SqlPlan> {
-  const groq = getGroqClient();
-
-  const messages: Array<{ role: "system" | "user"; content: string }> = [
+  const messages: ChatMessage[] = [
     { role: "system", content: SQL_SYSTEM_PROMPT },
     {
       role: "user",
@@ -66,18 +129,7 @@ export async function generateSqlPlan(
     },
   ];
 
-  const completion = await groq.chat.completions.create({
-    model: DEFAULT_MODEL,
-    temperature: 0,
-    response_format: { type: "json_object" },
-    messages,
-  });
-
-  const raw = completion.choices[0]?.message?.content;
-  if (!raw) {
-    throw new Error("Groq returned an empty SQL plan.");
-  }
-
+  const raw = await runJsonCompletion({ messages, temperature: 0 });
   const parsed = JSON.parse(raw) as Partial<SqlPlan>;
   const validChartTypes: ChartType[] = ["bar", "line", "pie", "table"];
   const chartType: ChartType = validChartTypes.includes(parsed.chartType as ChartType)
@@ -123,7 +175,6 @@ export async function generateExecutiveInsight(params: {
   methodologyNote: string;
   rows: QueryRow[];
 }): Promise<string[]> {
-  const groq = getGroqClient();
   const sampleRows = params.rows.slice(0, 50);
 
   if (sampleRows.length === 0) {
@@ -133,10 +184,8 @@ export async function generateExecutiveInsight(params: {
     ];
   }
 
-  const completion = await groq.chat.completions.create({
-    model: DEFAULT_MODEL,
+  const raw = await runJsonCompletion({
     temperature: 0.2,
-    response_format: { type: "json_object" },
     messages: [
       { role: "system", content: INSIGHT_SYSTEM_PROMPT },
       {
@@ -151,11 +200,6 @@ export async function generateExecutiveInsight(params: {
       },
     ],
   });
-
-  const raw = completion.choices[0]?.message?.content;
-  if (!raw) {
-    return ["SQL query executed successfully. Inspect the chart and table below for exact figures."];
-  }
 
   const parsed = JSON.parse(raw) as { bullets?: unknown };
   if (Array.isArray(parsed.bullets) && parsed.bullets.length > 0) {
