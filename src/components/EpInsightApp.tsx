@@ -382,12 +382,12 @@ export function EpInsightApp() {
           </p>
           <div className="flex items-center gap-3 whitespace-nowrap">
             <a
-              href="https://www.linkedin.com"
+              href="https://www.linkedin.com/in/yves-t-a-z-4b7b7724"
               target="_blank"
               rel="noopener noreferrer"
               className="font-medium text-epo-red hover:underline"
             >
-              LinkedIn / CV
+              Yves Zango, PhD — LinkedIn
             </a>
             <span className="text-slate-300">•</span>
             <a
