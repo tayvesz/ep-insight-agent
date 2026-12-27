@@ -17,7 +17,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "EP-Insight Agent | Deterministic Patent Intelligence",
   description:
-    "Conversational Patent Intelligence analytics aligned with EPO PATSTAT/EPAB schemas. Deterministic Text-to-SQL powered by Groq.",
+    "Conversational Patent Intelligence analytics aligned with EPO PATSTAT/EPAB schemas. Deterministic Text-to-SQL & interactive visualizations.",
 };
 
 export default function RootLayout({

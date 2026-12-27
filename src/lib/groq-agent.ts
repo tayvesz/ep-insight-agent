@@ -177,6 +177,12 @@ Your task is to translate natural-language analytical questions (in English or F
 6. Use clean, snake_case column aliases (no spaces or special characters). Limit list/ranking queries appropriately (e.g. LIMIT 10 or LIMIT 20) unless all categories fit cleanly.
 
 ## Output Format (STRICT JSON ONLY)
+Prefer visual charts ("bar", "line", or "pie") whenever results contain aggregated numeric metrics:
+- Use "line" for time-series trends across years (pub_year, filing_year).
+- Use "pie" for share/composition breakdowns (3 to 6 categories).
+- Use "bar" for rankings, country comparisons, and domain grant rates.
+- Use "table" ONLY for raw patent record listings without numeric aggregation.
+
 Return a single JSON object with these exact keys:
 {
   "sql": "SELECT ...",

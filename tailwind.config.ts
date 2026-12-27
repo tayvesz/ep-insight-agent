@@ -10,11 +10,15 @@ const config: Config = {
     extend: {
       colors: {
         epo: {
-          navy: "#0B2545",
-          blue: "#134074",
-          accent: "#1D6FA5",
-          ice: "#EEF4FA",
-          red: "#C8102E",
+          red: "#E30613",
+          redDark: "#B80510",
+          charcoal: "#1D252C",
+          slate: "#2F3A44",
+          blue: "#005A9C",
+          blueLight: "#0072B5",
+          ice: "#F2F6FA",
+          surface: "#F5F7F9",
+          border: "#DCE2E8",
         },
       },
       fontFamily: {

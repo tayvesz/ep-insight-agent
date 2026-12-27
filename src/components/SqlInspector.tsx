@@ -74,7 +74,7 @@ export function SqlInspector({
           ) : (
             <ChevronRight className="h-4 w-4 text-slate-500" />
           )}
-          <Code2 className="h-4 w-4 text-epo-accent" />
+          <Code2 className="h-4 w-4 text-epo-red" />
           <span className="text-sm font-semibold text-slate-900">
             Inspect SQL &amp; Raw Data
           </span>
@@ -87,7 +87,7 @@ export function SqlInspector({
             </span>
           )}
         </div>
-        <span className="text-xs font-medium text-epo-accent">
+        <span className="text-xs font-medium text-epo-red">
           {isOpen ? "Hide" : "Show transparency panel"}
         </span>
       </button>
