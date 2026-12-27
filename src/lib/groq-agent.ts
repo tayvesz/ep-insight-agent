@@ -23,6 +23,7 @@ function extractJsonObject(raw: string): string {
 async function runJsonCompletion(params: {
   messages: ChatMessage[];
   temperature: number;
+  oidcToken?: string | null;
 }): Promise<string> {
   const groqKey = process.env.GROQ_API_KEY;
   if (groqKey) {
@@ -41,7 +42,9 @@ async function runJsonCompletion(params: {
   }
 
   const gatewayToken =
-    process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
+    process.env.AI_GATEWAY_API_KEY ||
+    params.oidcToken ||
+    process.env.VERCEL_OIDC_TOKEN;
   if (gatewayToken) {
     const res = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
       method: "POST",
@@ -117,7 +120,8 @@ Return a single JSON object with these exact keys:
 
 export async function generateSqlPlan(
   question: string,
-  previousAttempt?: { sql: string; error: string }
+  previousAttempt?: { sql: string; error: string },
+  oidcToken?: string | null
 ): Promise<SqlPlan> {
   const messages: ChatMessage[] = [
     { role: "system", content: SQL_SYSTEM_PROMPT },
@@ -129,7 +133,7 @@ export async function generateSqlPlan(
     },
   ];
 
-  const raw = await runJsonCompletion({ messages, temperature: 0 });
+  const raw = await runJsonCompletion({ messages, temperature: 0, oidcToken });
   const parsed = JSON.parse(raw) as Partial<SqlPlan>;
   const validChartTypes: ChartType[] = ["bar", "line", "pie", "table"];
   const chartType: ChartType = validChartTypes.includes(parsed.chartType as ChartType)
@@ -174,6 +178,7 @@ export async function generateExecutiveInsight(params: {
   sql: string;
   methodologyNote: string;
   rows: QueryRow[];
+  oidcToken?: string | null;
 }): Promise<string[]> {
   const sampleRows = params.rows.slice(0, 50);
 
@@ -186,6 +191,7 @@ export async function generateExecutiveInsight(params: {
 
   const raw = await runJsonCompletion({
     temperature: 0.2,
+    oidcToken: params.oidcToken,
     messages: [
       { role: "system", content: INSIGHT_SYSTEM_PROMPT },
       {

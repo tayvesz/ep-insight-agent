@@ -62,8 +62,10 @@ export async function POST(request: Request) {
       );
     }
 
-    // Step 1: Groq Text-to-SQL + Chart Spec
-    let plan = await generateSqlPlan(question);
+    const oidcToken = request.headers.get("x-vercel-oidc-token");
+
+    // Step 1: Groq / AI Gateway Text-to-SQL + Chart Spec
+    let plan = await generateSqlPlan(question, undefined, oidcToken);
     let retried = false;
     let queryResult: Awaited<ReturnType<typeof executeReadOnlyQuery>>;
 
@@ -82,7 +84,7 @@ export async function POST(request: Request) {
       }
 
       retried = true;
-      plan = await generateSqlPlan(question, { sql: plan.sql, error: errorMsg });
+      plan = await generateSqlPlan(question, { sql: plan.sql, error: errorMsg }, oidcToken);
       queryResult = await executeReadOnlyQuery(plan.sql);
     }
 
@@ -94,12 +96,13 @@ export async function POST(request: Request) {
       plan.yKeys
     );
 
-    // Step 3: Groq Executive Insight grounded strictly on SQL results
+    // Step 3: Executive Insight grounded strictly on SQL results
     const insight = await generateExecutiveInsight({
       question,
       sql: queryResult.sql,
       methodologyNote: plan.methodologyNote,
       rows: queryResult.rows,
+      oidcToken,
     });
 
     const response: AnalyzeResponse = {
